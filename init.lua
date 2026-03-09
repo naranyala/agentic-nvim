@@ -1,57 +1,30 @@
 -- =============================================================================
--- Neovim Configuration - Main Entry Point
+-- Neovim Configuration - Config Picker
 -- =============================================================================
--- Pure mini.nvim-based configuration with mini.deps for plugin management
+-- Pick one of the available single-file configs
 -- =============================================================================
 
--- =============================================================================
--- Bootstrap mini.nvim
--- =============================================================================
-local mini_path = vim.fn.stdpath("data") .. "/site/pack/deps/start/mini.nvim"
+-- Available configs in ./configs/
+local available_configs = {
+  "minimal",       -- Bare essentials, fast startup
+  "balanced",      -- Middle ground, good for most users
+  "ide",           -- Full-featured IDE experience
+  "tpope-classic", -- Classic vim plugins by tpope
+  "performance",   -- Optimized for speed
+}
 
--- Install mini.nvim if not present
-if not vim.uv.fs_stat(mini_path) then
-  vim.notify("Installing mini.nvim...", vim.log.levels.INFO)
-  
-  -- Create directory
-  vim.fn.mkdir(vim.fn.fnamemodify(mini_path, ":p:h"), "p")
-  
-  -- Clone repository
-  local cmd = {
-    "git",
-    "clone",
-    "--filter=blob:none",
-    "--branch",
-    "stable",
-    "--depth",
-    "1",
-    "https://github.com/echasnovski/mini.nvim",
-    mini_path,
-  }
-  
-  local result = vim.fn.system(cmd)
-  if vim.v.shell_error ~= 0 then
-    vim.notify("Failed to install mini.nvim: " .. result, vim.log.levels.ERROR)
-    return
-  end
-  
-  vim.notify("mini.nvim installed successfully!", vim.log.levels.INFO)
+-- Get config from environment variable or use default
+local config_name = vim.env.NVIM_CONFIG or "balanced"
+
+-- Validate config exists
+local config_path = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h") .. "/configs/" .. config_name .. ".lua"
+if vim.fn.filereadable(config_path) == 0 then
+  vim.notify("Config not found: " .. config_name .. ".lua", vim.log.levels.ERROR)
+  vim.notify("Available configs: " .. table.concat(available_configs, ", "), vim.log.levels.WARN)
+  config_name = "balanced"
+  config_path = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h") .. "/configs/" .. config_name .. ".lua"
 end
 
--- Add mini.nvim to runtime path
-vim.opt.rtp:prepend(mini_path)
-
--- Note: mini.nvim doesn't have a main module file
--- Individual modules are loaded as needed (e.g., require('mini.icons'))
--- The pack/*/start/ directory ensures they're available
-
--- =============================================================================
--- Load Configuration Loader
--- =============================================================================
-local loader_ok, loader = pcall(require, "config.loader")
-if not loader_ok then
-  vim.notify("Failed to load config.loader: " .. loader, vim.log.levels.ERROR)
-  return
-end
-
-loader.setup()
+-- Load the selected config
+vim.notify("Loading config: " .. config_name .. ".lua", vim.log.levels.INFO)
+dofile(config_path)
