@@ -140,17 +140,14 @@ create_symlink() {
 
 setup_neovim_symlink() {
     log_info "Setting up Neovim symlink..."
-    
-    # Determine which config to use
-    local config_to_use="$PROJECT_DIR"
-    
-    # Check if user wants to use a specific config from configs/
-    if [[ -d "$PROJECT_DIR/configs" ]]; then
+
+    # Check if user wants to use a specific config from options/
+    if [[ -d "$PROJECT_DIR/options" ]]; then
         log_info "Available single-file configs:"
         echo ""
         local i=1
         local configs=()
-        for config in "$PROJECT_DIR/configs"/*.lua; do
+        for config in "$PROJECT_DIR/options"/*.lua; do
             if [[ -f "$config" ]]; then
                 local name=$(basename "$config" .lua)
                 configs+=("$name")
@@ -160,17 +157,26 @@ setup_neovim_symlink() {
         done
         echo ""
         
+        echo "  p) Use config picker (init.lua) - switch via NVIM_CONFIG env var"
+        echo ""
+        
         read -p "Select a config to use (or 'n' for full project): " choice
         
-        if [[ "$choice" =~ ^[0-9]+$ ]] && [[ $choice -ge 1 ]] && [[ $choice -lt $i ]]; then
+        if [[ "$choice" == "p" ]]; then
+            log_info "Using config picker (init.lua)"
+            rm -rf "$NEOVIM_CONFIG_DIR" 2>/dev/null || true
+            ln -s "$PROJECT_DIR/init.lua" "$NEOVIM_CONFIG_DIR"
+            log_success "Config picker enabled. Set NVIM_CONFIG to switch configs."
+            echo "  Example: NVIM_CONFIG=ide nvim"
+            return 0
+        elif [[ "$choice" =~ ^[0-9]+$ ]] && [[ $choice -ge 1 ]] && [[ $choice -lt $i ]]; then
             local selected="${configs[$((choice-1))]}"
-            log_info "Selected config: $selected.lua"
+            log_info "Selected config: $selected.lua (direct symlink)"
             
-            # Create symlink to the specific config file as init.lua
-            # We need to symlink the file, not the directory
-            rm -f "$NEOVIM_CONFIG_DIR" 2>/dev/null || true
+            # Create symlink directly to the config file
+            rm -rf "$NEOVIM_CONFIG_DIR" 2>/dev/null || true
             mkdir -p "$NEOVIM_CONFIG_DIR"
-            ln -s "$PROJECT_DIR/configs/${selected}.lua" "$NEOVIM_CONFIG_DIR/init.lua"
+            ln -s "$PROJECT_DIR/options/${selected}.lua" "$NEOVIM_CONFIG_DIR/init.lua"
             
             # Also copy lazy-lock.json if it exists in project root
             if [[ -f "$PROJECT_DIR/lazy-lock.json" ]]; then
@@ -185,7 +191,7 @@ setup_neovim_symlink() {
             log_warning "Invalid selection. Using full project directory."
         fi
     fi
-    
+
     # Default: symlink entire project directory
     create_symlink "$config_to_use" "$NEOVIM_CONFIG_DIR"
 }
